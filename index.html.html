@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>XSS Practice Lab — Local Training Only</title>
+  <style>
+    :root { color-scheme: dark; --bg:#101827; --panel:#19263a; --line:#30435f; --text:#eaf1fb; --muted:#a9bad0; --accent:#70d6c2; --warn:#ffcf70; }
+    * { box-sizing:border-box }
+    body { margin:0; font:16px/1.55 system-ui, sans-serif; background:linear-gradient(140deg,#0d1523,#17283a); color:var(--text) }
+    main { width:min(1000px, calc(100% - 32px)); margin:36px auto 64px }
+    h1 { margin-bottom:6px; font-size:clamp(2rem,5vw,3rem) }
+    h2 { margin-top:0 }
+    p { color:var(--muted) }
+    .notice { border:1px solid #876b32; background:#332b1d; color:#ffe5a8; padding:14px 16px; border-radius:12px; margin:20px 0 }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px }
+    section { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px; margin:16px 0 }
+    label { display:block; font-weight:650; margin:12px 0 6px }
+    input, textarea { width:100%; padding:11px 12px; border-radius:9px; border:1px solid var(--line); background:#0d1726; color:var(--text); font:inherit }
+    textarea { min-height:78px; resize:vertical }
+    button { margin:10px 8px 0 0; border:0; border-radius:9px; padding:10px 14px; background:var(--accent); color:#10242b; font-weight:750; cursor:pointer }
+    button.secondary { background:#334966; color:var(--text) }
+    .output { min-height:48px; padding:12px; border:1px dashed #58708f; border-radius:9px; margin-top:12px; overflow-wrap:anywhere; background:#101b2b }
+    code { color:#b7f4e7; background:#0d1726; padding:2px 5px; border-radius:5px }
+    .tag { color:var(--warn); font-size:.82rem; font-weight:750; text-transform:uppercase; letter-spacing:.08em }
+    .small { font-size:.9rem }
+    footer { color:var(--muted); margin-top:28px; font-size:.9rem }
+  </style>
+</head>
+<body>
+<main>
+  <div class="tag">Beginner security lab</div>
+  <h1>XSS Practice Lab</h1>
+  <p>Explore how untrusted text becomes dangerous when a page treats it as HTML instead of text.</p>
+
+  <div class="notice"><strong>Local training only.</strong> This page intentionally contains unsafe DOM operations. Open it on your own computer with sample input only. Do not publish the vulnerable version, collect other people's input, or use it on sites you do not own.</div>
+
+  <section>
+    <h2>1. Reflected XSS — query-string simulation</h2>
+    <p>The page reads a value from <code>?q=</code> and inserts it into the page using <code>innerHTML</code>. The value is reflected immediately and is not saved.</p>
+    <label for="reflected">Test value</label>
+    <input id="reflected" placeholder="Enter harmless text or a simple test string">
+    <button id="reflectBtn">Reflect input</button>
+    <div id="reflectedOutput" class="output" aria-live="polite">Reflected output appears here.</div>
+    <p class="small">You can also add <code>?q=hello</code> to the page URL. This demo uses a local URL parameter only.</p>
+  </section>
+
+  <div class="grid">
+    <section>
+      <h2>2. Stored XSS — localStorage simulation</h2>
+      <p>Input is saved in this browser's local storage, then rendered unsafely when you reload the lab. This simulates a stored-XSS pattern without a server or shared database.</p>
+      <label for="stored">Message to save</label>
+      <textarea id="stored" placeholder="Write a sample message"></textarea>
+      <button id="saveBtn">Save locally</button>
+      <button id="clearBtn" class="secondary">Clear saved message</button>
+      <div id="storedOutput" class="output" aria-live="polite">Saved message appears here.</div>
+      <p class="small">Data stays in this browser profile. Clearing it removes the saved demo message.</p>
+    </section>
+
+    <section>
+      <h2>3. DOM-based XSS — fragment simulation</h2>
+      <p>The script reads the URL fragment (<code>#...</code>) and writes it into the document using <code>innerHTML</code>. The change happens in the browser DOM.</p>
+      <label for="fragment">Fragment value</label>
+      <input id="fragment" placeholder="Enter a sample fragment">
+      <button id="fragmentBtn">Update URL fragment</button>
+      <div id="domOutput" class="output" aria-live="polite">Fragment output appears here.</div>
+    </section>
+  </div>
+
+  <section>
+    <h2>4. Compare: safe text output</h2>
+    <p>This section uses <code>textContent</code>, so the browser displays input as text rather than interpreting it as markup.</p>
+    <label for="safeInput">Input for safe output</label>
+    <input id="safeInput" placeholder="Enter the same sample text">
+    <button id="safeBtn">Render safely</button>
+    <div id="safeOutput" class="output" aria-live="polite">Safe output appears here.</div>
+  </section>
+
+  <section>
+    <h2>What to observe</h2>
+    <ul>
+      <li><strong>Reflected:</strong> data comes from the request URL and is returned in the immediate response.</li>
+      <li><strong>Stored:</strong> data is persisted and shown again later. Here, persistence is only local to your browser.</li>
+      <li><strong>DOM-based:</strong> client-side JavaScript reads a browser-controlled source such as the URL fragment and updates the page.</li>
+      <li><strong>HTML injection:</strong> unsafe HTML insertion can change page structure even when script execution is not involved.</li>
+    </ul>
+    <p><strong>Defensive takeaway:</strong> prefer <code>textContent</code> for plain text, use context-aware output encoding when HTML output is required, sanitize intentionally supported HTML with a well-maintained sanitizer, and apply a restrictive Content Security Policy as an additional layer.</p>
+  </section>
+
+  <footer>Training page only — no network requests, no cookie access, no credential collection, and no external scripts.</footer>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  // INTENTIONALLY UNSAFE training sink: reflected value inserted as HTML.
+  function renderReflected(value) {
+    $("reflectedOutput").innerHTML = value;
+  }
+
+  // INTENTIONALLY UNSAFE training sink: locally stored value inserted as HTML.
+  function renderStored() {
+    const saved = localStorage.getItem("xss-lab-message") || "No saved message.";
+    $("storedOutput").innerHTML = saved;
+  }
+
+  // INTENTIONALLY UNSAFE training sink: URL fragment inserted as HTML.
+  function renderFragment() {
+    const value = decodeURIComponent(location.hash.slice(1));
+    $("domOutput").innerHTML = value || "No fragment supplied.";
+    $("fragment").value = value;
+  }
+
+  $("reflectBtn").addEventListener("click", () => renderReflected($("reflected").value));
+  $("saveBtn").addEventListener("click", () => {
+    localStorage.setItem("xss-lab-message", $("stored").value);
+    renderStored();
+  });
+  $("clearBtn").addEventListener("click", () => {
+    localStorage.removeItem("xss-lab-message");
+    renderStored();
+  });
+  $("fragmentBtn").addEventListener("click", () => {
+    location.hash = encodeURIComponent($("fragment").value);
+  });
+  $("safeBtn").addEventListener("click", () => {
+    $("safeOutput").textContent = $("safeInput").value;
+  });
+
+  // Query-string reflected demo.
+  const queryValue = new URLSearchParams(location.search).get("q");
+  if (queryValue !== null) {
+    $("reflected").value = queryValue;
+    renderReflected(queryValue);
+  }
+  renderStored();
+  renderFragment();
+</script>
+</body>
+</html>
